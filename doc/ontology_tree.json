@@ -1,0 +1,587 @@
+{
+  "meta": {
+    "name": "评论索引实体类型分类体系",
+    "version": "V3 简化版",
+    "description": "V3 体系采用四大顶层类（Agent / Artifact / Abstract / Event），遵循领域中立化原则；L1→L2→L3 三级层级，任一 L2 分组无法归入具体 L3 时使用全局兜底码 other 并填写 other_suggestion。",
+    "sources": [
+      "doc/实体类型分类体系（简化版）.docx",
+      "pipeline/taxonomy.py"
+    ],
+    "levels": 3,
+    "counts": {
+      "L1": 4,
+      "L2": 14,
+      "L3": 44
+    },
+    "hierarchy_note": "以 pipeline/taxonomy.py 的 L1→L2→L3 层级为准；docx 中的 Info / Functional 中间层为旧版层次路径，已在简化版中扁平化，对应关系记录在各叶子节点的 doc_path 字段。",
+    "global_fallback": {
+      "code": "other",
+      "label": "其他(兜底)",
+      "require_suggestion": true,
+      "rule": "不得随意标 other；先考虑 concept / paper 等通用兜底类型，仍无法归类时才标 other，并在 other_suggestion 记录建议类型。"
+    }
+  },
+  "tree": [
+    {
+      "id": "Agent",
+      "code": "Agent",
+      "name_en": "Agent",
+      "label": "行为主体",
+      "level": 1,
+      "description": "能产生学术行为的主体，所有学科通用。",
+      "children": [
+        {
+          "id": "Agent.Person",
+          "code": "Person",
+          "name_en": "Person",
+          "label": "个人",
+          "level": 2,
+          "description": "刚性类型，个人身份不随评价语境改变。",
+          "doc_path": "Agent > Person",
+          "children": [
+            {
+              "id": "Agent.Person.scholar",
+              "code": "scholar",
+              "label": "知识生产者",
+              "level": 3,
+              "doc_path": "Agent > Person"
+            },
+            {
+              "id": "Agent.Person.practitioner",
+              "code": "practitioner",
+              "label": "专业从业者",
+              "level": 3,
+              "doc_path": "Agent > Person"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他个人",
+            "doc_path": "Agent > Person",
+            "note": "无法归入 scholar / practitioner 的个人，如政策倡导者、科普作家等；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Agent.Organization",
+          "code": "Organization",
+          "name_en": "Organization",
+          "label": "组织机构",
+          "level": 2,
+          "description": "刚性类型；能产生学术行为的组织。",
+          "doc_path": "Agent > Organization",
+          "children": [
+            {
+              "id": "Agent.Organization.research",
+              "code": "research",
+              "label": "知识生产组织",
+              "level": 3,
+              "doc_path": "Agent > Organization"
+            },
+            {
+              "id": "Agent.Organization.service",
+              "code": "service",
+              "label": "专业服务组织",
+              "level": 3,
+              "doc_path": "Agent > Organization"
+            },
+            {
+              "id": "Agent.Organization.professional",
+              "code": "professional",
+              "label": "职业共同体组织",
+              "level": 3,
+              "doc_path": "Agent > Organization"
+            },
+            {
+              "id": "Agent.Organization.governance",
+              "code": "governance",
+              "label": "行政/治理/资助组织",
+              "level": 3,
+              "doc_path": "Agent > Organization"
+            },
+            {
+              "id": "Agent.Organization.publishing",
+              "code": "publishing",
+              "label": "出版传播组织",
+              "level": 3,
+              "doc_path": "Agent > Organization"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他职能",
+            "doc_path": "Agent > Organization",
+            "note": "无法归入五类职能的组织实体（如企业实验室、混合职能机构等）；须填写 other_suggestion。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Artifact",
+      "code": "Artifact",
+      "name_en": "Artifact",
+      "label": "人工制品",
+      "level": 1,
+      "description": "人类有意识生产的制品，评价对象通常是 Work 层（FRBR），而非特定物质载体。",
+      "children": [
+        {
+          "id": "Artifact.Discursive",
+          "code": "Discursive",
+          "name_en": "Discursive",
+          "label": "话语性著作",
+          "level": 2,
+          "description": "有论证结构的知识文本。",
+          "doc_path": "Artifact > Info > Discursive",
+          "children": [
+            {
+              "id": "Artifact.Discursive.journal_article",
+              "code": "journal_article",
+              "label": "期刊论文",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.conference_paper",
+              "code": "conference_paper",
+              "label": "会议论文",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.book",
+              "code": "book",
+              "label": "专著",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.thesis",
+              "code": "thesis",
+              "label": "学位论文",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.report",
+              "code": "report",
+              "label": "报告",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.preprint",
+              "code": "preprint",
+              "label": "预印本",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            },
+            {
+              "id": "Artifact.Discursive.paper",
+              "code": "paper",
+              "label": "其他文献论文(兜底)",
+              "level": 3,
+              "doc_path": "Artifact > Info > Discursive"
+            }
+          ]
+        },
+        {
+          "id": "Artifact.Organizational",
+          "code": "Organizational",
+          "name_en": "Organizational",
+          "label": "组织性知识工具",
+          "level": 2,
+          "description": "以组织、结构化知识为目的的制品。",
+          "doc_path": "Artifact > Info > Organizational",
+          "children": [
+            {
+              "id": "Artifact.Organizational.knowledge_organization_system",
+              "code": "knowledge_organization_system",
+              "label": "知识组织系统",
+              "level": 3,
+              "doc_path": "Artifact > Info > Organizational"
+            },
+            {
+              "id": "Artifact.Organizational.metadata_schema",
+              "code": "metadata_schema",
+              "label": "元数据规范",
+              "level": 3,
+              "doc_path": "Artifact > Info > Organizational"
+            },
+            {
+              "id": "Artifact.Organizational.information_retrieval_resource",
+              "code": "information_retrieval_resource",
+              "label": "信息检索资源",
+              "level": 3,
+              "doc_path": "Artifact > Info > Organizational"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他组织性知识工具",
+            "doc_path": "Artifact > Info > Organizational",
+            "note": "无法归入上述具体类型的参考工具或数据组织制品；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Artifact.Empirical",
+          "code": "Empirical",
+          "name_en": "Empirical",
+          "label": "经验性制品",
+          "level": 2,
+          "description": "以数据/经验材料形式存在的知识产品。",
+          "doc_path": "Artifact > Info > Empirical",
+          "children": [
+            {
+              "id": "Artifact.Empirical.dataset",
+              "code": "dataset",
+              "label": "数据集",
+              "level": 3,
+              "doc_path": "Artifact > Info > Empirical"
+            },
+            {
+              "id": "Artifact.Empirical.database",
+              "code": "database",
+              "label": "数据库(数据资源)",
+              "level": 3,
+              "doc_path": "Artifact > Info > Empirical"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他经验性制品",
+            "doc_path": "Artifact > Info > Empirical",
+            "note": "无法归入 dataset / database 的特殊形态原始档案材料、研究样本集合等；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Artifact.Normative",
+          "code": "Normative",
+          "name_en": "Normative",
+          "label": "规范性制品",
+          "level": 2,
+          "description": "以规范、约束行为为目的。",
+          "doc_path": "Artifact > Info > Normative",
+          "children": [
+            {
+              "id": "Artifact.Normative.standard",
+              "code": "standard",
+              "label": "标准",
+              "level": 3,
+              "doc_path": "Artifact > Info > Normative"
+            },
+            {
+              "id": "Artifact.Normative.policy",
+              "code": "policy",
+              "label": "政策文件",
+              "level": 3,
+              "doc_path": "Artifact > Info > Normative"
+            },
+            {
+              "id": "Artifact.Normative.guideline",
+              "code": "guideline",
+              "label": "指南/规范",
+              "level": 3,
+              "doc_path": "Artifact > Info > Normative"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他规范性制品",
+            "doc_path": "Artifact > Info > Normative",
+            "note": "无法归入 standard / policy / guideline 的特殊行业公约、伦理声明等；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Artifact.System",
+          "code": "System",
+          "name_en": "System",
+          "label": "系统",
+          "level": 2,
+          "description": "功能性制品，价值在于运行而非阅读。",
+          "doc_path": "Artifact > Functional > System",
+          "children": [
+            {
+              "id": "Artifact.System.software_system",
+              "code": "software_system",
+              "label": "软件系统",
+              "level": 3,
+              "doc_path": "Artifact > Functional > System"
+            }
+          ]
+        },
+        {
+          "id": "Artifact.Tool",
+          "code": "Tool",
+          "name_en": "Tool",
+          "label": "工具",
+          "level": 2,
+          "description": "功能性制品，价值在于运行而非阅读。",
+          "doc_path": "Artifact > Functional > Tool",
+          "children": [
+            {
+              "id": "Artifact.Tool.algorithm",
+              "code": "algorithm",
+              "label": "算法",
+              "level": 3,
+              "doc_path": "Artifact > Functional > Tool"
+            },
+            {
+              "id": "Artifact.Tool.instrument",
+              "code": "instrument",
+              "label": "测量工具",
+              "level": 3,
+              "doc_path": "Artifact > Functional > Tool"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其它工具",
+            "doc_path": "Artifact > Functional > Tool",
+            "note": "无法归入 algorithm / instrument 的特殊行业服务平台、管理系统、实验装置、工作流工具等；须填写 other_suggestion。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Abstract",
+      "code": "Abstract",
+      "name_en": "Abstract",
+      "label": "抽象实体",
+      "level": 1,
+      "description": "无物质载体的智识构造物。",
+      "children": [
+        {
+          "id": "Abstract.Conceptual",
+          "code": "Conceptual",
+          "name_en": "Conceptual",
+          "label": "概念层",
+          "level": 2,
+          "description": "最基础的抽象单元，所有学科通用。",
+          "doc_path": "Abstract > Conceptual",
+          "children": [
+            {
+              "id": "Abstract.Conceptual.concept",
+              "code": "concept",
+              "label": "概念/术语",
+              "level": 3,
+              "doc_path": "Abstract > Conceptual"
+            },
+            {
+              "id": "Abstract.Conceptual.definition",
+              "code": "definition",
+              "label": "定义",
+              "level": 3,
+              "doc_path": "Abstract > Conceptual"
+            },
+            {
+              "id": "Abstract.Conceptual.typology",
+              "code": "typology",
+              "label": "分类方案",
+              "level": 3,
+              "doc_path": "Abstract > Conceptual"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他概念层实体",
+            "doc_path": "Abstract > Conceptual",
+            "note": "无法归入 concept / definition / typology 的特殊学术命名约定或细小分类单元；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Abstract.KnowledgeClaim",
+          "code": "KnowledgeClaim",
+          "name_en": "KnowledgeClaim",
+          "label": "知识主张层",
+          "level": 2,
+          "description": "对世界的系统性陈述，按解释力和形式化程度区分。",
+          "doc_path": "Abstract > KnowledgeClaim",
+          "children": [
+            {
+              "id": "Abstract.KnowledgeClaim.theoretical_construct",
+              "code": "theoretical_construct",
+              "label": "理论构造",
+              "level": 3,
+              "doc_path": "Abstract > KnowledgeClaim"
+            },
+            {
+              "id": "Abstract.KnowledgeClaim.hypothesis",
+              "code": "hypothesis",
+              "label": "假设",
+              "level": 3,
+              "doc_path": "Abstract > KnowledgeClaim"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他知识主张层实体",
+            "doc_path": "Abstract > KnowledgeClaim",
+            "note": "无法归入 theoretical_construct / hypothesis 的特殊学科规律陈述或预测性知识构造；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Abstract.Methodological",
+          "code": "Methodological",
+          "name_en": "Methodological",
+          "label": "方法论层",
+          "level": 2,
+          "description": "关于「如何开展研究」，按认识论层次严格区分。",
+          "doc_path": "Abstract > Methodological",
+          "children": [
+            {
+              "id": "Abstract.Methodological.methodology",
+              "code": "methodology",
+              "label": "方法论",
+              "level": 3,
+              "doc_path": "Abstract > Methodological"
+            },
+            {
+              "id": "Abstract.Methodological.method",
+              "code": "method",
+              "label": "研究方法",
+              "level": 3,
+              "doc_path": "Abstract > Methodological"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他方法论层实体",
+            "doc_path": "Abstract > Methodological",
+            "note": "无法归入 methodology / method 的特殊分析策略或跨学科方法论形态；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Abstract.Epistemic",
+          "code": "Epistemic",
+          "name_en": "Epistemic",
+          "label": "认识论共同体层",
+          "level": 2,
+          "description": "共享认识论立场的抽象共同体，本质是 AbstractEntity 而非 Agent。",
+          "doc_path": "Abstract > Epistemic",
+          "children": [
+            {
+              "id": "Abstract.Epistemic.research_orientation",
+              "code": "research_orientation",
+              "label": "研究取向",
+              "level": 3,
+              "doc_path": "Abstract > Epistemic"
+            },
+            {
+              "id": "Abstract.Epistemic.research_field",
+              "code": "research_field",
+              "label": "研究领域",
+              "level": 3,
+              "doc_path": "Abstract > Epistemic"
+            },
+            {
+              "id": "Abstract.Epistemic.school_of_thought",
+              "code": "school_of_thought",
+              "label": "学派",
+              "level": 3,
+              "doc_path": "Abstract > Epistemic"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他认识论共同体层实体",
+            "doc_path": "Abstract > Epistemic",
+            "note": "无法归入 research_orientation / research_field / school_of_thought 的特殊跨学科知识共同体或思想传统；须填写 other_suggestion。"
+          }
+        },
+        {
+          "id": "Abstract.Phenomenon",
+          "code": "Phenomenon",
+          "name_en": "Phenomenon",
+          "label": "现象层",
+          "level": 2,
+          "description": "可观察的客观或社会现象。",
+          "doc_path": "Abstract > Phenomenon",
+          "children": [
+            {
+              "id": "Abstract.Phenomenon.phenomenon",
+              "code": "phenomenon",
+              "label": "现象",
+              "level": 3,
+              "doc_path": "Abstract > Phenomenon"
+            }
+          ],
+          "fallback_other": {
+            "code": "other",
+            "label": "其他现象层实体",
+            "doc_path": "Abstract > Phenomenon",
+            "note": "无法归入 phenomenon 的特殊循环性变化或复合型社会现象；须填写 other_suggestion。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Event",
+      "code": "Event",
+      "name_en": "Event",
+      "label": "事件/过程",
+      "level": 1,
+      "description": "Perdurant 类型，在时间中展开，与 Endurant 有根本的本体论区别。",
+      "children": [
+        {
+          "id": "Event.Event",
+          "code": "Event",
+          "name_en": "Event",
+          "label": "事件/过程",
+          "level": 2,
+          "description": "Perdurant 类型，在时间中展开。",
+          "doc_path": "Event",
+          "children": [
+            {
+              "id": "Event.Event.intellectual_turn",
+              "code": "intellectual_turn",
+              "label": "学术转向",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.debate",
+              "code": "debate",
+              "label": "学术争论",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.movement",
+              "code": "movement",
+              "label": "学术运动",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.research_program",
+              "code": "research_program",
+              "label": "研究计划",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.policy_initiative",
+              "code": "policy_initiative",
+              "label": "政策举措/改革事件",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.stage",
+              "code": "stage",
+              "label": "发展阶段",
+              "level": 3,
+              "doc_path": "Event"
+            },
+            {
+              "id": "Event.Event.conference_meeting",
+              "code": "conference_meeting",
+              "label": "学术会议",
+              "level": 3,
+              "doc_path": "Event"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

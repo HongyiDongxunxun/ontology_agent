@@ -1,4 +1,4 @@
-# Ontology Agent V5.2 — 五Agent端到端文献知识挖掘系统
+# Ontology Agent V5.3 — 五Agent端到端文献知识挖掘系统
 
 > **多智能体协同 · DeepSeek API · 并行批处理 · 关系优先抽取 · L1/L2/L3 精分类 + L4 规则匹配 · Likert 审查 · 关系校验 · 评估体系**
 
@@ -54,8 +54,9 @@
 | **Thinking Mode** | 支持 DeepSeek 推理模式，每个 Agent 可独立开关 |
 | **Voting** | Agent 3 分类多轮投票机制，减少分类不确定性 |
 | **RAG Few-Shot** | 基于动态术语库的相似度检索，为分类提供示例 |
-| **动态术语库** | Likert 5 分高置信实体自动积累，跨文件复用 |
+| **动态术语库** | Likert 5 分高置信实体自动积累，跨文件复用；支持从 `output/entities/` 全量回溯重建（`rebuild_dynamic_terms.py`） |
 | **评估体系** | 实体评估 + 评价关系评估：标注工具、指标计算、报告生成 |
+| **完整性巡检** | `check_output.py` 校验 1..10533 编号覆盖，`check_missing_reason.py` 结合日志 FAIL 归因，支持 `--only` 精确补跑 |
 
 ---
 
@@ -72,7 +73,17 @@
 
 ### L4 MicroMapping (术语底库)
 
-L4 层采用**规则匹配**：运行过程中 Likert 5 分的高置信实体自动积累入 DynamicTermDB，后续文件受益于前序积累。支持精确匹配和包含匹配，初始可从 `dynamic_terms.json` 预加载。
+L4 层采用**规则匹配**：运行过程中 Likert 5 分的高置信实体自动积累入 DynamicTermDB，后续文件受益于前序积累。支持精确匹配和包含匹配，启动时可通过 `--dynamic-terms` 指定底库文件预加载。
+
+**收录条件**：`valid_entity == True` 且 `likert_confidence == 5`，键为 `"{词}::{l3_type_code}"`（同一词在不同 L3 类型下视为两条）。边跑边积累容易因中断而不完整，因此可用 `rebuild_dynamic_terms.py` 从历史结果一次性全量重建：
+
+```bash
+python rebuild_dynamic_terms.py          # 全量重建（覆盖写 output/dynamic_terms.json）
+python rebuild_dynamic_terms.py --merge  # 追加模式：保留已有条目，仅补充新增
+```
+
+> 重建结果位于 `output/dynamic_terms.json`，而 `run.py` 默认只自动加载项目根目录的 `dynamic_terms.json`。想让下一轮运行使用重建后的底库，需显式指定：
+> `python run.py --live --dynamic-terms output/dynamic_terms.json --rag`
 
 ---
 
@@ -87,24 +98,32 @@ ontology_agent/
 ├── run_relation_verify.py              # 【关系校验】复核抽取结果, 标记事实/描述类关系
 ├── run_sample_review.py                # 【抽样审阅】随机采样N句运行管道并输出人工审阅报告
 ├── config.py                           # 统一配置系统 (LLM / Pipeline / 路径)
-├── api.txt                             # API Key 存储文件 (可选)
 ├── requirements.txt                    # Python 依赖
-├── dynamic_terms.json                  # 预加载的动态术语库 (可选)
 │
-├── test_pipeline_extraction.py          # 单元测试: 关系schema/object回填/评价有效性规则
+├── check_output.py                     # 【完整性校验】检查 output 各文件类型是否覆盖 1..10533
+├── check_missing_reason.py             # 【缺失归因】比对日志 FAIL 编号 vs 实际缺失编号
+├── rebuild_dynamic_terms.py            # 【术语库重建】从 entities/ 全量回溯构建 dynamic_terms.json
+├── check_eval_entity_validity.py       # 【数据核查】单编号实体有效性/分类分布明细
+├── filter_gold_groups.py               # 【金标准过滤】按 Silver 金标准裁剪 Test 句子组
+│
+├── test_pipeline_extraction.py         # 单元测试: 关系schema/object回填/评价有效性规则
 ├── test_eval_relations.py              # 单元测试: 评价关系评估指标
 ├── test_relation_verification.py       # 单元测试: 评价关系校验 Agent
 │
-├── pipeline/                           # 核心管道包 (v5.1.0)
+├── pipeline/                           # 核心管道包
 │   ├── __init__.py                     # 包定义 + 公开API导出
-│   ├── llm.py                          # LLM客户端: OpenAI兼容, Thinking/Voting/JSON重试
+│   ├── llm.py                          # LLM客户端: OpenAI兼容, Thinking/Voting/JSON重试, 客户端复用
 │   ├── taxonomy.py                     # L1/L2/L3 分类体系层级映射 + 中文标签
+│   ├── input_loader.py                 # 输入归一化: reviewed_full_*.json → 每句上下文串
+│   ├── compact_output.py               # 紧凑输出解析: 证据片段回填 + 标志位解析
 │   ├── evaluative_relation_agent.py    # Agent 1: 评价关系抽取 (subject/object 为原文短语)
 │   ├── entity_extraction_agent.py      # Agent 2: 实体抽取 (接收必抽短语, 统一负责识别+ID+分类)
 │   ├── classification_agent.py         # Agent 3: 精分类 + Voting + RAG + L4匹配
 │   ├── reviewer_agent.py               # Agent 4: Likert 5点量表审查 Prompt
 │   ├── relation_verification_agent.py  # Agent 5: 复核关系是"评价"还是"事实/描述"
 │   ├── dynamic_term_db.py              # 线程安全动态术语底库 (trigram检索)
+│   ├── taxonomy_migration.py           # 旧版 type_code → V3 简化版归并映射与历史数据迁移
+│   ├── classification_old.py           # 旧版 Agent 3 提示词存档 (仅备查, 不参与运行)
 │   └── dual_agent_pipeline.py          # 五Agent管道编排 + object回填 + JSONL/Summary/Relation/Verification导出
 │
 ├── eval/                               # 评估模块
@@ -120,14 +139,16 @@ ontology_agent/
 ├── doc/                                # 文档
 │   ├── ARCHITECTURE.md                 # 架构详细文档
 │   ├── RFREADME.md                     # 评价关系抽取工具文档
-│   └── 实体类型分类体系_opencode版.md    # 完整分类体系规格 (L1×4 L2×14 L3×55)
+│   ├── 实体类型分类体系_opencode版.md    # 完整分类体系规格 (L1×4 L2×14 L3×55)
+│   └── 实体类型分类体系（简化版）.docx    # V3 简化版分类体系
 │
 ├── input/                              # 输入: reviewed_full_*.json
 ├── output/                             # 输出目录
 │   ├── entities/                       # 最终实体结果 (JSONL + Summary)
 │   ├── evaluative_relation/            # Agent 5 过滤后的评价关系结果
 │   ├── relation_verification/          # Agent 5 关系校验详情 (含被过滤的事实类)
-│   └── eval/                           # 评估报告输出
+│   ├── dynamic_terms.json              # 全量动态术语库 (程序自动导出)
+│   └── run_YYYYMMDD_HHMMSS.log          # 每次运行的日志 (UTF-16 LE 编码)
 └── mid_data/                           # 中间数据: Agent 2 实体抽取结果 + 关系
 ```
 
@@ -142,6 +163,30 @@ ontology_agent/
 | [run_relation_extraction.py](run_relation_extraction.py) | 独立运行 Agent 1：单独抽取评价关系（快速试跑/批量生产关系数据） | `python run_relation_extraction.py --live --sample 12` |
 | [run_relation_verify.py](run_relation_verify.py) | 关系校验：对抽取结果逐条复核，事实/描述类关系标记 `is_evaluation=false`，评价类放行 | `python run_relation_verify.py --live --input-relations <jsonl>` |
 
+#### 运维与数据核查脚本
+
+| 文件 | 作用 | 启动方式 |
+|------|------|----------|
+| [check_output.py](check_output.py) | **输出完整性校验**：检查 `output/` 下 4 类编号文件是否覆盖 `1..10533`，列出缺失编号并按类型汇总；退出码 `0`=完整、`1`=有缺失，可直接接入流水线 | `python check_output.py` |
+| [check_missing_reason.py](check_missing_reason.py) | **缺失归因**：解析全部 `run_*.log`（自动识别 UTF-16 BOM），提取 `FAIL` 编号与 `APIConnectionError` 等错误类型，与实际缺失编号取交集，区分「网络/API 失败」与「从未进入处理队列」 | `python check_missing_reason.py` |
+| [rebuild_dynamic_terms.py](rebuild_dynamic_terms.py) | **术语库全量重建**：回溯 `output/entities/` 所有 `*_result.jsonl`，收录 `valid_entity=true` 且 `likert_confidence=5` 的实体（键为 `词::L3类型`）写入 `output/dynamic_terms.json`；`--merge` 为追加模式 | `python rebuild_dynamic_terms.py [--merge]` |
+| [check_eval_entity_validity.py](check_eval_entity_validity.py) | 单个编号（脚本内 `FILE_NO` 配置）的实体有效性、L1/L3 分布与 Likert 分布明细核查 | `python check_eval_entity_validity.py` |
+| [filter_gold_groups.py](filter_gold_groups.py) | 按 Silver 金标准（`*_result_gold_flat.jsonl` 的 `sentence_id` 集合）裁剪 Test 句子组，仅保留双方共有句 | `python filter_gold_groups.py` |
+
+#### 断点续跑与补跑
+
+`run.py` 默认跳过已存在输出（`--no-skip` 可强制重跑），因此中断后直接重跑同一条命令即可续跑。已知漏号可用 `--only` 精确补跑：
+
+```bash
+# 只补跑缺失的 5 个编号
+python run.py --live --only 6786,6813,7033,8914,8943 --concurrency 20
+
+# 补跑完成后重建术语库（追加模式，不破坏已有条目）
+python rebuild_dynamic_terms.py --merge
+```
+
+> **并发建议**：DeepSeek API 并发控制在 20~50，超过 80 极易触发限流；`LLMClient` 已实现客户端懒加载复用，避免高并发下重复 TLS 握手导致 CPU 占满。
+
 #### 管道模块 (`pipeline/`)
 
 | 文件 | 职责 |
@@ -154,6 +199,9 @@ ontology_agent/
 | [classification_agent.py](pipeline/classification_agent.py) | **Agent 3**：验证实体有效性 → 标注 L1/L2/L3 → L4 规则匹配。支持 Voting（多轮投票）、RAG（从 TermDB 检索相似示例）、schema 约束输出 |
 | [reviewer_agent.py](pipeline/reviewer_agent.py) | **Agent 4**：以"图书馆学专业学长"视角审查 Agent 3 的分类结果，输出 Likert 1-5 置信度 + 修正建议 |
 | [dynamic_term_db.py](pipeline/dynamic_term_db.py) | **动态术语底库**：线程安全的术语积累和检索系统，支持 trigram 相似度搜索（用于 RAG）、JSON 导入导出、自动去重 |
+| [input_loader.py](pipeline/input_loader.py) | **输入归一化**：读取 `reviewed_full_*.json` / `reviewed_b{批次}_full_*.json`，将每句的 `previous_sentence` + `evaluative_sentence` + `next_sentence` 拼成上下文串，并按句子编号自然排序 |
+| [compact_output.py](pipeline/compact_output.py) | **紧凑输出解析**：五个 Agent 统一采用「位置元组 + 稀疏字段」降低 token 消耗；本模块本地派生 evidence 片段、解析标志位，避免让模型重复输出 |
+| [taxonomy_migration.py](pipeline/taxonomy_migration.py) | **分类体系迁移**：记录旧版（opencode 版）→ V3 简化版的 `type_code` 归并关系（38 保持 / 15 合并为 7 / 新增 5），并提供历史 `mid_data`、`output`、`dynamic_terms.json` 的迁移函数 |
 | [dual_agent_pipeline.py](pipeline/dual_agent_pipeline.py) | **管道编排器**：串联 Agent 1→2→3→4→5 的执行流程，从 Agent 1 relations 提取必抽短语传给 Agent 2，再用 normalized_name/mention 一次性匹配回填 entity_id 到 relation；管理中间数据写入、Likert 5 分实体入 TermDB、Agent 5 校验过滤与审计快照、调用 JSONL/Summary/Relation/Verification 导出工具 |
 
 #### 评估模块 (`eval/`)
@@ -289,6 +337,12 @@ python run.py --live --mode full --concurrency 20
 # 强制重新处理 (不跳过已有输出)
 python run.py --live --mode full --no-skip
 
+# 只补跑指定编号 (漏号补跑)
+python run.py --live --only 6786,6813,7033,8914,8943 --concurrency 20
+
+# 指定截止时间 (北京时间), 到点停止派发新任务
+python run.py --live --deadline 23:30 --concurrency 20
+
 # 评估模式 (需标注数据)
 python run.py --eval --gold eval/gold_data.jsonl
 
@@ -312,8 +366,10 @@ python run_sample_review.py
 | `--live` | 启用真实 LLM API (需设置 3 把 API Key: extraction/classification/reviewer) | `False` |
 | `--mode` | 运行模式: `test` / `full` | `full` |
 | `--limit N` | 限制处理文件数, 0=不限制 | `0` |
+| `--only 1,2,3` | 只处理指定编号的文件（逗号分隔），用于精确补跑漏号 | 空（不限定） |
 | `--concurrency N` | 并行处理文件数 | `40` |
 | `--no-skip` | 不跳过已有输出, 强制重跑 | `False` |
+| `--deadline HH:MM` | 截止时间（北京时间），到点后停止派发新文献，已提交的跑完 | 空（不限） |
 | `--dynamic-out` | 动态术语库导出路径 | `output/dynamic_terms.json` |
 | `--eval` | 启用评估模式 | `False` |
 | `--gold` | 标注数据路径 | `eval/gold_data.jsonl` |
@@ -324,8 +380,37 @@ python run_sample_review.py
 | `--voting` | 启用 Agent 3 分类多轮投票 | `False` |
 | `--no-voting` | 禁用多轮投票 | — |
 | `--rag` | 启用 RAG Few-Shot 示例 | `False` |
-| `--dynamic-terms` | 预加载术语库路径 | `dynamic_terms.json` |
+| `--entity-sentences` | stage3 实体识别结果文件或目录（可选输入源） | 空 |
+| `--additional-sentences` | stage2 补充审阅句子文件或目录（可选输入源） | 空 |
+| `--dynamic-terms` | 预加载术语库路径；未指定时若项目根目录存在 `dynamic_terms.json` 则自动加载 | 空 |
 | `--max-terms` | 术语库最大加载量, 0=不限制 | `0` |
+
+---
+
+## 运行后巡检（推荐流程）
+
+批量跑完后建议按以下顺序自检，可快速定位漏跑并补齐：
+
+```bash
+# 1. 完整性校验：确认 4 类编号文件均覆盖 1..10533，输出缺失编号（退出码 0/1）
+python check_output.py
+
+# 2. 缺失归因：区分是网络/API 失败（日志有 FAIL）还是从未进入队列
+python check_missing_reason.py
+
+# 3. 精确补跑：只处理缺失编号，保守并发
+python run.py --live --only 6786,6813,7033,8914,8943 --concurrency 20
+
+# 4. 术语库同步：把新增的高分实体追加进术语库
+python rebuild_dynamic_terms.py --merge
+```
+
+判读要点：
+
+- **日志有 `FAIL  LLM failed after retries: APIConnectionError`** → 网络/限流问题，重跑即可补回；历史 485 个 FAIL 编号均已通过断点续跑修复。
+- **日志从未出现该编号** → 断点续跑或 `--limit` 范围切分时漏号，必须用 `--only` 补跑。
+- **`entities/` 有结果但 `evaluative_relation/` 缺失** → 多为该文献没有可抽取的评价关系（抽取阶段 `0 评价关系` / `evaluation_count=0`），属于正常行为，无需补跑。
+- 日志为 UTF-16 LE 编码（BOM `FF FE`），用文本工具检索时需按 UTF-16 读取，否则会漏掉英文关键字。
 
 ---
 
@@ -411,6 +496,26 @@ Agent 4 的原始输出使用 `likert_score`；pipeline 随后将其合并为最
 ### 汇总统计 (`output/entities/{name}_summary.json`)
 
 L1 分布、L3 类型分布、Likert 五点分布、平均分等聚合指标。
+
+### 动态术语库 (`output/dynamic_terms.json`)
+
+`DynamicTermDB` 的序列化结果，`terms` 为 `(词, L3类型码)` 的扁平列表，可直接用 `--dynamic-terms` 预加载：
+
+```json
+{
+  "total_terms": 560335,
+  "added": 560335,
+  "skipped_duplicates": 733551,
+  "terms": [
+    {"term": "长春图书馆", "type_code": "service"},
+    {"term": "中图法", "type_code": "information_retrieval_resource"}
+  ]
+}
+```
+
+- `total_terms`：当前唯一 `(词::类型)` 数
+- `added` / `skipped_duplicates`：累计收录数与去重跳过次数
+- 全量重建时这两个计数按本次扫描重新统计；`--merge` 模式下 `added` 从已有规模继续累加
 
 ### 评价关系 (`output/evaluative_relation/relation_full_{num}.jsonl`)
 
@@ -534,7 +639,7 @@ input/reviewed_full_*.json           # 输入: 评价句 + 上下文
         │                                   │
         │                                   ├──────────────────────────┐
         │                                   ▼                          ▼
-        │                         output/entities/               dynamic_terms.json
+        │                         output/entities/               output/dynamic_terms.json
         │                           {name}_result.jsonl          (Likert=5 实体自动入库)
         │                           {name}_summary.json
         ▼
